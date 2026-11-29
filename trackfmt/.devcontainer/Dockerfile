@@ -4,7 +4,7 @@ RUN rm /etc/sudoers.d/vscode
 
 RUN apt-get update &&\
     export DEBIAN_FRONTEND=noninteractive &&\
-    apt-get install -y --no-install-recommends eyed3 flac rsgain libchromaprint-tools ffmpeg neovim tmux &&\
+    apt-get install -y --no-install-recommends eyed3 flac opustags rsgain libchromaprint-tools ffmpeg neovim tmux &&\
     apt-get clean &&\
     rm -rf /var/lib/apt/lists/*
 

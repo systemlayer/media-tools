@@ -23,6 +23,53 @@ class MainTests(unittest.TestCase):
     self.assertEqual(error.getvalue(), "\nInterrupted.\n")
 
 
+# Verify how the grouping command reports and updates Opus tags.
+class OpusGroupingTests(unittest.TestCase):
+  @patch("cli.subprocess.run")
+  @patch("cli.read_opus_groupings")
+  def test_updates_opus_grouping_when_needed(
+      self,
+      mock_read: MagicMock,
+      mock_run: MagicMock,
+  ) -> None:
+    grouping = "Collection = テスト"
+    with TemporaryDirectory() as temp_dir:
+      directory = Path(temp_dir)
+      track = directory / "category" / grouping / "album" / "track.OPUS"
+      track.parent.mkdir(parents=True)
+      track.touch()
+      for values, dry_run, writes in (
+          ([], False, True),
+          (["Stale"], False, True),
+          ([grouping, grouping], False, True),
+          ([grouping], False, False),
+          ([], True, False),
+          ([grouping], True, False),
+      ):
+        with self.subTest(values=values, dry_run=dry_run):
+          mock_read.reset_mock()
+          mock_run.reset_mock()
+          mock_read.return_value = values
+          output = StringIO()
+          with redirect_stdout(output):
+            cli.handle_grouping(Namespace(directory=directory, dry_run=dry_run))
+          mock_read.assert_called_once_with(track.resolve())
+          if writes:
+            mock_run.assert_called_once_with(
+                ["opustags", "--raw", "--in-place", "--set", f"GROUPING={grouping}".encode(),
+                 "--", track.resolve()],
+                check=True,
+            )
+          else:
+            mock_run.assert_not_called()
+          expected = f"Scanning directory: {directory}\n"
+          if values != [grouping]:
+            expected += f"Tagging Opus: {track} (Grouping={grouping})\n"
+          elif dry_run:
+            expected += f"Skipping (already tagged): {track}\n"
+          self.assertEqual(output.getvalue(), expected)
+
+
 class GainTests(unittest.TestCase):
   def test_force_defaults_to_false(self) -> None:
     args = cli.build_parser().parse_args(["gain", "/music"])

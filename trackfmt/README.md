@@ -1,7 +1,7 @@
 # trackfmt
 
 `trackfmt` is a small command-line tool for organizing an audio library. It can
-set MP3/FLAC grouping tags, add ReplayGain metadata, find duplicate tracks, and
+set MP3, FLAC, and Opus grouping tags, add ReplayGain metadata, find duplicate tracks, and
 detect FLAC files transcoded from lossy sources.
 
 ## Required tools
@@ -11,6 +11,7 @@ that use them:
 
 - `metaflac`: Reads and updates grouping tags in FLAC files for `grouping`.
 - `eyeD3`: Reads and updates grouping tags in MP3 files for `grouping`.
+- `opustags`: Reads and updates grouping tags in Opus files for `grouping`.
 - `rsgain`: Calculates and writes ReplayGain metadata for `gain`.
 - `audiomatch`: Compares audio files to find duplicates for `dedup`.
 

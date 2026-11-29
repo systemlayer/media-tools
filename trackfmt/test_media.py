@@ -1,5 +1,6 @@
 import subprocess
 import unittest
+from pathlib import Path
 from unittest.mock import patch, MagicMock
 import media
 
@@ -97,6 +98,25 @@ class ReadMp3GroupingTests(unittest.TestCase):
     )
     grouping = media.read_mp3_grouping("audio.mp3")
     self.assertEqual(grouping, "")
+
+
+# Verify that reading Opus comments preserves values and recognizes mixed-case keys.
+class ReadOpusGroupingsTests(unittest.TestCase):
+  @patch("media.subprocess.run")
+  def test_reads_grouping_values_verbatim(self, mock_run: MagicMock) -> None:
+    track = Path("audio.opus")
+    mock_run.return_value.stdout = (
+        "COMMENT=Line one\nGROUPING=part of comment\0"
+        "grouping= テスト = Collection \r\n\0"
+        "GrOuPiNg=Other\0"
+        "GROUPING\0"
+    ).encode()
+    self.assertEqual(media.read_opus_groupings(track), [" テスト = Collection \r\n", "Other"])
+    mock_run.assert_called_once_with(
+        ["opustags", "--raw", "-z", "--", track],
+        check=True,
+        stdout=subprocess.PIPE,
+    )
 
 
 if __name__ == "__main__":

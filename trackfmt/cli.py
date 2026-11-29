@@ -8,7 +8,7 @@ import time
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from enum import StrEnum
 from pathlib import Path, PosixPath
-from media import read_flac_tags, read_mp3_grouping
+from media import read_flac_tags, read_mp3_grouping, read_opus_groupings
 from termcolor import colored
 
 # FLAC Detective verdicts: https://guillain-rdcde.github.io/FLAC_Detective/api-reference.html
@@ -121,6 +121,7 @@ def _press_return_to_continue() -> None:
   input("Press Return to continue...")
 
 
+# Scan the library and use external tagging tools to report or update grouping tags.
 def handle_grouping(args: argparse.Namespace) -> None:
   base_dir: PosixPath = args.directory.resolve()
   skipped_names = {"cover.jpg", "cover.png", ".ndignore"}
@@ -192,6 +193,29 @@ def handle_grouping(args: argparse.Namespace) -> None:
             ],
             check=True,
             stdout=subprocess.DEVNULL,
+        )
+      continue
+
+    if extension == ".opus":
+      if read_opus_groupings(file_abs) == [grouping]:
+        if args.dry_run:
+          print(f"Skipping (already tagged): {file_path}")
+        continue
+
+      print(f"Tagging Opus: {file_path} (Grouping={grouping})")
+      if not args.dry_run:
+        # The resolved path lets opustags replace the target without replacing a symlink.
+        subprocess.run(
+            [
+                "opustags",
+                "--raw",
+                "--in-place",
+                "--set",
+                f"GROUPING={grouping}".encode("utf-8", errors="surrogateescape"),
+                "--",
+                file_abs,
+            ],
+            check=True,
         )
       continue
 
