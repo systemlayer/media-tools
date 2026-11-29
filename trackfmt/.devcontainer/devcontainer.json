@@ -9,7 +9,7 @@
 			"CODEX_SHA256": "ba92dd27e5c06f0d3bbc58bfa4b9cfb6599cd2742fbb1f92a2765e6c07dedb5a",
 			// Variant syntax is CONTAINER_VERSION-PYTHON_VERSION-BASE_OS.
 			// To update container see https://github.com/devcontainers/images/tree/main/src/python.
-			"VARIANT": "3-3.14-trixie"
+			"VARIANT": "3.3.4-3.14-trixie"
 		}
 	},
 	"mounts": [
