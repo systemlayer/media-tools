@@ -1,0 +1,14 @@
+_:
+  @just -l
+
+# Run Python unit tests
+test:
+  PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v
+
+# Format Python code
+lint:
+  autopep8 --recursive --in-place --indent-size=2 --max-line-length=100 .
+
+# Type-check Python files
+typecheck:
+  pyright --project pyrightconfig.json

@@ -1,0 +1,11 @@
+# Python cache and compiled files
+__pycache__/
+*.py[cod]
+
+# Test files and Opus audio
+test_data/
+*.opus
+
+# Local files marked with .ignore
+*.ignore.md
+*.ignore.py

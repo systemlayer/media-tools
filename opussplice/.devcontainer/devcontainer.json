@@ -1,0 +1,56 @@
+// For format details, see https://aka.ms/devcontainer.json. For config options, see the
+// README at: https://github.com/devcontainers/templates/tree/main/src/python
+{
+	"name": "opussplice",
+	"dockerFile": "Dockerfile",
+	"build": {
+		"args": {
+			"CODEX_URL": "https://raw.githubusercontent.com/openai/codex/refs/tags/rust-v0.164.0/scripts/install/install.sh",
+			"CODEX_SHA256": "95d14ccaba915e52a3f0cc590638ca5ac510086ff6a23dc9ac9f77e957403a93",
+			"FNM_URL": "https://github.com/Schniz/fnm/releases/download/v1.39.0/fnm-linux.zip",
+			"FNM_SHA256": "7807664f39d39fc518da1c35ba0181e4b3267603c4b1dedeb4b5fc6ae440a224",
+			// Variant syntax is CONTAINER_VERSION-PYTHON_VERSION-BASE_OS.
+			// To update container see https://github.com/devcontainers/images/tree/main/src/python.
+			"VARIANT": "3.3.4-3.14-trixie"
+		}
+	},
+	"mounts": [
+		{
+			"source": "devcontainer-codex",
+			"target": "/opt/codex",
+			"type": "volume"
+		}
+	],
+	// Features to add to the dev container. More info: https://containers.dev/features.
+	// "features": {},
+	// Use 'forwardPorts' to make a list of ports inside the container available locally.
+	// "forwardPorts": [],
+	// Use 'postCreateCommand' to run commands after the container is created.
+	// The bash -c wrapper is needed to ensure PATH includes /usr/local/bin.
+	"postCreateCommand": [
+		"bash",
+		"-c",
+		"set -e; if [ ! -x \"$HOME/.local/bin/codex\" ]; then CODEX_NON_INTERACTIVE=true /usr/local/share/codex/install.sh; fi; if [ ! -f \"$CODEX_HOME/config.toml\" ]; then cp /usr/local/share/codex/config.toml \"$CODEX_HOME/config.toml\"; fi; fnm_env=$(fnm env --shell bash); eval \"$fnm_env\"; fnm install --lts --use; fnm default \"$(fnm current)\"; npm i -g pyright; node --version; npm --version; pyright --version"
+	],
+	// Configure tool-specific properties.
+	"customizations": {
+		"vscode": {
+			"extensions": [
+				"streetsidesoftware.code-spell-checker",
+				"ms-python.python",
+				"tamasfe.even-better-toml",
+				"nefrob.vscode-just-syntax"
+			]
+		}
+	},
+	// Uncomment to connect as root instead. More info: https://aka.ms/dev-containers-non-root.
+	// "remoteUser": "root"
+	"runArgs": [
+		"--cap-drop=DAC_OVERRIDE",
+		"--cap-drop=FOWNER",
+		"--cap-drop=MKNOD",
+		"--cap-drop=SYS_CHROOT",
+		"--cap-drop=NET_RAW",
+		"--cap-drop=NET_BIND_SERVICE"
+	]
+}
