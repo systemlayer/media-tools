@@ -10,7 +10,7 @@ fade-outs require `ffmpeg` with `libopus` support for fades.
 Save the chapters to a TOML file for editing.
 
 ```sh
-python3 opussplice.py extract book.opus chapters.toml
+python3 opussplice.py extract -i book.opus -c chapters.toml
 ```
 
 ## Detect pauses
@@ -19,7 +19,7 @@ Start a chapter at the beginning of the file and at the midpoint of each
 detected pause. Review the cuts before splitting.
 
 ```sh
-python3 opussplice.py detect book.opus chapters.toml
+python3 opussplice.py detect -i book.opus -c chapters.toml
 ```
 
 Both `extract` and `detect` replace the output file if it already exists.
@@ -30,7 +30,7 @@ Create a chapter list with `extract` or `detect`, or write one by hand.
 Pass it to `split` to create `tracks/001.opus`, `tracks/002.opus`, and so on.
 
 ```sh
-python3 opussplice.py split book.opus tracks/ --chapters-file chapters.toml
+python3 opussplice.py split -i book.opus -c chapters.toml tracks/
 ```
 
 Add `--overwrite` to replace existing tracks.

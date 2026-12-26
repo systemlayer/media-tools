@@ -53,10 +53,11 @@ class SpliceTests(unittest.TestCase):
 
   # Verify embedded chapter extraction and copied packet identity.
   def test_extract(self):
-    self.invoke("extract", self.source, self.list)
+    self.invoke("extract", "--input", self.source, "--chapters-file", self.list)
+    self.invoke("extract", "-i", self.source, "-c", self.list)
     self.assertEqual(self.list.read_text(),
                      '# Start time, Fade-out (seconds), Optional title\nchapters = [\n  ["00:00:00.000", 0, "First"],\n  ["00:00:01.123", 0, ""],\n]\n')
-    self.invoke("split", self.source, self.output, "-c", self.list)
+    self.invoke("split", "-i", self.source, self.output, "-c", self.list)
     first = op.read_audio(self.output / "001.opus")
     source = op.read_audio(self.source)
     self.assertEqual(first.packets, source.packets[:len(first.packets)])
@@ -66,7 +67,7 @@ class SpliceTests(unittest.TestCase):
 
   # Require a chapter file even when the source has embedded chapters.
   def test_split_requires_chapters_file(self):
-    result = self.invoke("split", self.source, self.output, fail=True)
+    result = self.invoke("split", "-i", self.source, self.output, fail=True)
     self.assertEqual(result.returncode, 2)
     self.assertIn("--chapters-file", result.stderr)
     self.assertFalse(self.output.exists())
@@ -170,7 +171,7 @@ class SpliceTests(unittest.TestCase):
   # Write the chapter file and run split against the temporary source and output.
   def split_with_file(self, rows: str, *options: str, fail: bool = False):
     self.list.write_text(f"chapters = [{rows}]", encoding="utf-8")
-    return self.invoke("split", self.source, self.output, "-c", self.list, *options, fail=fail)
+    return self.invoke("split", "-i", self.source, self.output, "-c", self.list, *options, fail=fail)
 
   # Exercise cache reuse and per-chapter checksum recovery in a temporary directory.
   def test_join_cache(self):
@@ -292,7 +293,7 @@ class SpliceTests(unittest.TestCase):
         '["00:00:01.250", 0, ""]', '["00:00:01.25",0] # cut')
     self.list.write_text(manual, encoding="utf-8")
     original = self.list.read_bytes()
-    self.invoke("split", self.source, self.output, "-c", self.list)
+    self.invoke("split", "-i", self.source, self.output, "-c", self.list)
     self.assertEqual(self.list.read_bytes(), original)
     self.assertEqual(len(self.decode("001.opus")), 60000)
     self.assertIn(f"TITLE={title}".encode(), op.read_audio(self.output / "001.opus").tags)
@@ -309,14 +310,39 @@ class SpliceTests(unittest.TestCase):
                  "chapters = [[0, 0, 1]]", "chapters = [[true, 0]]", "chapters = [[0, inf]]",
                  "chapters = [[nan, 0]]", 'chapters = [[0, "1:00"]]'):
       self.list.write_text(text, encoding="utf-8")
-      self.invoke("split", self.source, self.output, "-c", self.list, fail=True)
+      self.invoke("split", "-i", self.source, self.output, "-c", self.list, fail=True)
       self.assertFalse(self.output.exists())
 
-  # Check that split help lists both forms of the chapters file option.
-  def test_chapters_file_help(self):
-    help_text = self.invoke("split", "--help").stdout
-    self.assertIn("--chapters-file", help_text)
-    self.assertRegex(help_text, r"(?<!\S)-c(?=[\s,=])")
+  # Check option names and the role of each path in command help.
+  def test_path_help(self):
+    for command in ("extract", "detect", "split"):
+      help_text = self.invoke(command, "--help").stdout
+      self.assertIn("-i, --input INPUT", help_text)
+      self.assertIn("-c, --chapters-file CHAPTERS_FILE", help_text)
+      if command == "split":
+        self.assertIn("read chapters", help_text)
+        self.assertIn("output directory", help_text)
+      else:
+        self.assertIn("write chapters", help_text)
+        self.assertNotIn("positional arguments:", help_text)
+
+  # Reject positional file paths and missing required arguments before doing I/O.
+  def test_required_paths(self):
+    for command in ("extract", "detect", "split"):
+      output = [self.output] if command == "split" else []
+      for args in ([self.source, self.list], ["-i", self.source, self.list],
+                   [self.source, "-c", self.list], ["-i", self.source], ["-c", self.list]):
+        result = self.invoke(command, *args, *output, fail=True)
+        self.assertEqual(result.returncode, 2)
+    result = self.invoke("split", "-i", self.source, "-c", self.list, fail=True)
+    self.assertEqual(result.returncode, 2)
+
+  # Protect the source when writing chapters through an alias.
+  def test_chapters_file_matches_input(self):
+    self.list.symlink_to(self.source)
+    for command in ("extract", "detect"):
+      result = self.invoke(command, "--input", self.source, "--chapters-file", self.list, fail=True)
+      self.assertIn("chapter list would overwrite the input", result.stderr)
 
   # Reject invalid plans before replacing any existing tracks.
   def test_errors(self):
@@ -385,20 +411,21 @@ class SpliceTests(unittest.TestCase):
 
   # Exercise detection and feed the editable output back into split.
   def test_detect(self):
-    self.invoke("detect", self.source, self.list, "--threshold", "-45dB", "--min-pause", "3")
+    self.invoke("detect", "--input", self.source, "--chapters-file",
+                self.list, "--threshold", "-45dB", "--min-pause", "3")
     chapters = op.parse_chapters(self.list.read_text())
     self.assertEqual(len(chapters), 2)
     self.assertEqual([chapter.title for chapter in chapters], ["Original", "Original"])
     first, second = self.list.read_text().splitlines()[2:4]
     self.assertEqual(first.index("0,"), second.index("0,"))
     self.assertAlmostEqual(chapters[1].start / 48000, 2.3, delta=.1)
-    self.invoke("split", self.source, self.output, "--chapters-file", self.list)
+    self.invoke("split", "--input", self.source, self.output, "--chapters-file", self.list)
     self.assertEqual(len(self.decode("001.opus")), chapters[1].start)
-    self.invoke("detect", self.source, self.list, "--min-pause", "4")
+    self.invoke("detect", "-i", self.source, "-c", self.list, "--min-pause", "4")
     self.assertEqual(self.list.read_text(),
                      '# Start time, Fade-out (seconds), Optional title\n'
                      'chapters = [\n  ["00:00:00.000", 0, "Original"],\n]\n')
-    self.invoke("detect", self.source, self.list, "--threshold", "1dB", fail=True)
+    self.invoke("detect", "-i", self.source, "-c", self.list, "--threshold", "1dB", fail=True)
 
   # Check stereo activity, exact minimum length and odd midpoint rounding.
   def test_scan(self):
@@ -413,16 +440,16 @@ class SpliceTests(unittest.TestCase):
                     "aevalsrc='0.1*sin(440*2*PI*t)*not(between(t,6,9))':s=48000:d=15",
                     "-c:a", "libopus", source], check=True)
     self.source = source
-    self.invoke("detect", self.source, self.list)
+    self.invoke("detect", "-i", self.source, "-c", self.list)
     chapters = op.parse_chapters(self.list.read_text())
     self.assertEqual(len(chapters), 2)
     self.assertEqual([chapter.title for chapter in chapters], ["", ""])
     first, second = self.list.read_text().splitlines()[2:4]
     self.assertEqual(first.index("0,"), second.index("0,"))
     self.assertAlmostEqual(chapters[1].start / op.RATE, 7.5, delta=.2)
-    self.invoke("split", self.source, self.output, "--chapters-file", self.list)
+    self.invoke("split", "--input", self.source, self.output, "--chapters-file", self.list)
     self.assertEqual(len(self.decode("001.opus")), chapters[1].start)
-    self.invoke("detect", self.source, self.list, "-m", "4")
+    self.invoke("detect", "-i", self.source, "-c", self.list, "-m", "4")
     self.assertEqual(self.list.read_text(
     ), "# Start time, Fade-out (seconds), Optional title\nchapters = [\n  [\"00:00:00.000\", 0, \"\"],\n]\n")
 

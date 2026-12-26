@@ -716,27 +716,27 @@ def main() -> None:
   commands = parser.add_subparsers(dest="command", required=True)
   for name in ("extract", "detect", "split"):
     command = commands.add_parser(name, allow_abbrev=name != "split")
-    command.add_argument("input", type=Path)
-    command.add_argument("output", type=Path,
-                         help="output directory" if name == "split" else "output TOML chapter file")
+    command.add_argument("-i", "--input", type=Path, required=True, help="input Opus file")
+    command.add_argument("-c", "--chapters-file", type=Path, required=True,
+                         help="read chapters from a UTF-8 TOML file" if name == "split"
+                         else "write chapters to a UTF-8 TOML file")
     if name == "detect":
       command.add_argument("-t", "--threshold",
                            help="use a fixed threshold in dB instead of adaptive detection")
       command.add_argument("-m", "--min-pause",
                            help="minimum seconds (default 1 adaptive, 3 fixed)")
     if name == "split":
-      command.add_argument("-c", "--chapters-file", type=Path, required=True,
-                           help="read chapters from a UTF-8 TOML file")
+      command.add_argument("output", type=Path, help="output directory")
       command.add_argument("-w", "--overwrite", action="store_true")
       command.add_argument("--no-cache", action="store_true", help="disable fade join caching")
   args = parser.parse_args()
   try:
-    if args.command != "split" and args.input.resolve() == args.output.resolve():
+    if args.command != "split" and args.input.resolve() == args.chapters_file.resolve():
       raise ValueError("chapter list would overwrite the input")
     if args.command == "detect":
-      write_list(args.output, detect(args.input, args.threshold, args.min_pause))
+      write_list(args.chapters_file, detect(args.input, args.threshold, args.min_pause))
     elif args.command == "extract":
-      write_list(args.output, probe_chapters(args.input))
+      write_list(args.chapters_file, probe_chapters(args.input))
     else:
       chapters = parse_chapters(args.chapters_file.read_text(encoding="utf-8"))
       split(args.input, args.output, chapters, args.overwrite, cache=not args.no_cache)
