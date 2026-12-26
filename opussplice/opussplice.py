@@ -362,7 +362,7 @@ def read_audio(path: Path) -> Audio:
 
 
 # Copy raw comments, including repeated artwork, with track-specific replacements.
-def update_tags(tags: bytes, title: str) -> bytes:
+def update_tags(tags: bytes, chapter: Chapter) -> bytes:
   offset = 12 + struct.unpack_from("<I", tags, 8)[0]
   count = struct.unpack_from("<I", tags, offset)[0]
   prefix = tags[:offset]
@@ -375,18 +375,22 @@ def update_tags(tags: bytes, title: str) -> bytes:
     offset += length
     if len(field) != length:
       raise ValueError(f"truncated Opus comment {comment_number}")
-    key = field.partition(b"=")[0].upper().split(b"-")[0]
+    name = field.partition(b"=")[0].upper()
+    if name == b"OPUSSPLICE_SOURCE_START":
+      continue
+    key = name.split(b"-")[0]
     if key.startswith(b"REPLAYGAIN_") or key in (b"R128_TRACK_GAIN", b"R128_ALBUM_GAIN"):
       continue
     if key.startswith(b"CHAPTER") or key in (
         b"DURATION", b"LENGTH", b"TOTALDURATION", b"TOTAL_SAMPLES", b"FILESIZE", b"BPS",
             b"NUMBER_OF_FRAMES", b"NUMBER_OF_BYTES"):
       continue
-    if title and key == b"TITLE":
+    if chapter.title and key == b"TITLE":
       continue
     comments.append(field)
-  if title:
-    comments.append(b"TITLE=" + title.encode())
+  if chapter.title:
+    comments.append(b"TITLE=" + chapter.title.encode())
+  comments.append(b"OPUSSPLICE_SOURCE_START=" + format_clock(chapter.start, 3).encode())
   return prefix + struct.pack("<I", len(comments)) + b"".join(
       struct.pack("<I", len(field)) + field for field in comments)
 
@@ -674,7 +678,7 @@ def split(path: Path, directory: Path, chapters: list[Chapter], overwrite: bool,
     for chapter, (candidates, end), target in zip(chapters, cuts, paths):
       title = f" ({chapter.title})" if chapter.title else ""
       print(f"Chapter {target.stem} of {len(chapters)}{title} → {target.name}", flush=True)
-      tags = update_tags(audio.tags, chapter.title)
+      tags = update_tags(audio.tags, chapter)
       start = chapter.start + audio.skip
       join = end
       tail = None

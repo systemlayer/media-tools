@@ -72,15 +72,18 @@ class SpliceTests(unittest.TestCase):
     self.assertFalse(self.output.exists())
 
   # Check repeated comments directly because FFmpeg merges duplicate metadata keys.
-  def test_repeated_replaygain(self):
+  def test_repeated_tags(self):
     fields = [b"ReplayGain_Track_Gain=-3 dB", b"replaygain_track_gain=-4 dB",
+              b"OPUSSPLICE_SOURCE_START=old", b"opussplice_source_start=older",
               b"COMMENT=REPLAYGAIN_TRACK_GAIN"]
     prefix = b"OpusTags" + struct.pack("<I", 0)
     tags = prefix + struct.pack("<I", len(fields))
     for field in fields:
       tags += struct.pack("<I", len(field)) + field
-    expected = prefix + struct.pack("<II", 1, len(fields[-1])) + fields[-1]
-    self.assertEqual(op.update_tags(tags, ""), expected)
+    start = b"OPUSSPLICE_SOURCE_START=00:03:22.348"
+    expected = prefix + struct.pack("<II", 2, len(fields[-1])) + fields[-1]
+    expected += struct.pack("<I", len(start)) + start
+    self.assertEqual(op.update_tags(tags, op.Chapter(202348 * op.RATE // 1000)), expected)
 
   # Verify that a single stream preserves the copied prefix and fades the tail.
   def test_fade(self):
@@ -116,6 +119,8 @@ class SpliceTests(unittest.TestCase):
     data = track.tags
     copied = op.read_audio(self.output / "002.opus")
     self.assertIn(b"TITLE=Original", copied.tags)
+    self.assertIn(b"OPUSSPLICE_SOURCE_START=00:00:00.000", data)
+    self.assertIn(b"OPUSSPLICE_SOURCE_START=00:00:00.501", copied.tags)
     for tags in (data, copied.tags):
       self.assertIn(self.picture.encode(), tags)
       self.assertEqual(tags.lower().count(b"artist=test"), 1)
