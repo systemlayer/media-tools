@@ -104,7 +104,7 @@ def probe_chapters(path: Path) -> list[Chapter]:
     title = item.get("tags", {}).get("title", "")
     chapters.append(Chapter(round_samples(start), title=" ".join(title.splitlines())))
   if not chapters:
-    raise ValueError("no embedded chapters, supply a chapter list")
+    raise ValueError("no embedded chapters")
   return chapters
 
 
@@ -721,8 +721,8 @@ def main() -> None:
       command.add_argument("-m", "--min-pause",
                            help="minimum seconds (default 1 adaptive, 3 fixed)")
     if name == "split":
-      command.add_argument("-c", "--chapters-file", type=Path,
-                           help="read chapters from a UTF-8 TOML file (default: embedded chapters)")
+      command.add_argument("-c", "--chapters-file", type=Path, required=True,
+                           help="read chapters from a UTF-8 TOML file")
       command.add_argument("-w", "--overwrite", action="store_true")
       command.add_argument("--no-cache", action="store_true", help="disable fade join caching")
   args = parser.parse_args()
@@ -734,10 +734,7 @@ def main() -> None:
     elif args.command == "extract":
       write_list(args.output, probe_chapters(args.input))
     else:
-      if args.chapters_file is not None:
-        chapters = parse_chapters(args.chapters_file.read_text(encoding="utf-8"))
-      else:
-        chapters = probe_chapters(args.input)
+      chapters = parse_chapters(args.chapters_file.read_text(encoding="utf-8"))
       split(args.input, args.output, chapters, args.overwrite, cache=not args.no_cache)
   except (ValueError, OSError, struct.error, IndexError, subprocess.CalledProcessError) as error:
     parser.exit(1, f"opussplice: {error}\n")

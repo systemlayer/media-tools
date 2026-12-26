@@ -1,7 +1,6 @@
 # opussplice
 
-Split an Ogg Opus file into numbered tracks using embedded chapters, detected
-pauses, or a chapter list you edit yourself.
+Split an Ogg Opus file into numbered tracks using a TOML chapter list.
 
 Use Python 3.11+ and `ffprobe` for embedded chapters. Pause detection and
 fade-outs require `ffmpeg` with `libopus` support for fades.
@@ -27,16 +26,11 @@ Both `extract` and `detect` replace the output file if it already exists.
 
 ## Split into tracks
 
-Use embedded chapters to create `tracks/001.opus`, `tracks/002.opus`, and so on.
+Create a chapter list with `extract` or `detect`, or write one by hand.
+Pass it to `split` to create `tracks/001.opus`, `tracks/002.opus`, and so on.
 
 ```sh
-python3 opussplice.py split book.opus tracks/
-```
-
-To use an edited chapter list, pass `--chapters-file`.
-
-```sh
-python3 opussplice.py split book.opus edited/ --chapters-file chapters.toml
+python3 opussplice.py split book.opus tracks/ --chapters-file chapters.toml
 ```
 
 Add `--overwrite` to replace existing tracks.

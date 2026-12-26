@@ -57,16 +57,19 @@ class SpliceTests(unittest.TestCase):
     self.assertEqual(self.list.read_text(),
                      '# Start time, Fade-out (seconds), Optional title\nchapters = [\n  ["00:00:00.000", 0, "First"],\n  ["00:00:01.123", 0, ""],\n]\n')
     self.invoke("split", self.source, self.output, "-c", self.list)
-    self.assertEqual(len(self.decode("001.opus")), 53904)
-    self.assertIn(b"TITLE=First", op.read_audio(self.output / "001.opus").tags)
-    self.output = self.root / "embedded"
-    self.invoke("split", self.source, self.output)
     first = op.read_audio(self.output / "001.opus")
     source = op.read_audio(self.source)
     self.assertEqual(first.packets, source.packets[:len(first.packets)])
     self.assertIn(b"TITLE=First", first.tags)
     self.assertEqual(len(self.decode("001.opus")), 53904)
     self.assertEqual(len(self.decode("002.opus")), 240048 - 53904)
+
+  # Require a chapter file even when the source has embedded chapters.
+  def test_split_requires_chapters_file(self):
+    result = self.invoke("split", self.source, self.output, fail=True)
+    self.assertEqual(result.returncode, 2)
+    self.assertIn("--chapters-file", result.stderr)
+    self.assertFalse(self.output.exists())
 
   # Check repeated comments directly because FFmpeg merges duplicate metadata keys.
   def test_repeated_replaygain(self):
