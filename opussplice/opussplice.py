@@ -24,6 +24,9 @@ from fractions import Fraction
 from pathlib import Path
 from typing import BinaryIO, Callable, IO, Generator, cast
 
+# The CLI reports this release version.
+VERSION = "1.0.1"
+
 # Opus granules always use this clock.
 RATE = 48000
 
@@ -705,6 +708,7 @@ def split(path: Path, directory: Path, chapters: list[Chapter], overwrite: bool,
 # Parse CLI arguments and dispatch filesystem and subprocess operations.
 def main() -> None:
   parser = argparse.ArgumentParser(prog="opussplice")
+  parser.add_argument("-V", "--version", action="version", version=VERSION)
   commands = parser.add_subparsers(dest="command", required=True)
   for name in ("extract", "detect", "split"):
     command = commands.add_parser(name, allow_abbrev=name != "split")
